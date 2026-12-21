@@ -5,10 +5,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
+	"time"
 
 	"github.com/the0807/ff/internal/action"
 	"github.com/the0807/ff/internal/picker"
@@ -16,6 +20,7 @@ import (
 	"github.com/the0807/ff/internal/search"
 	"github.com/the0807/ff/internal/shell"
 	"github.com/the0807/ff/internal/tools"
+	"github.com/the0807/ff/internal/update"
 )
 
 const usage = `Usage: ff [find|grep]
@@ -71,8 +76,7 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, code)
 		return 0
 	case command == "update" && len(args) == 0:
-		fmt.Fprintln(stderr, "not implemented")
-		return 1
+		return runUpdate(version, stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
@@ -85,6 +89,28 @@ func detect() tools.Set {
 func fail(stderr io.Writer, err error) int {
 	fmt.Fprintf(stderr, "❌ Error: %v\n", err)
 	return 1
+}
+
+func runUpdate(version string, stdout, stderr io.Writer) int {
+	exe, err := os.Executable()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	// Ctrl-C cancels the download, so the temporary file is removed.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	updater := update.Updater{
+		BaseURL: update.BaseURL,
+		Current: version,
+		ExePath: exe,
+		GOOS:    runtime.GOOS,
+		GOARCH:  runtime.GOARCH,
+		Client:  &http.Client{Timeout: 5 * time.Minute},
+	}
+	if err := updater.Run(ctx, stdout); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
 }
 
 // browse shows the picker until the user cancels or chooses something.
