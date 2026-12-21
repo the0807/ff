@@ -165,13 +165,13 @@ func browse(mode picker.Mode, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, err)
 		}
-		return changeDir(dir, cdFile, stdout, stderr)
+		return changeDir(dir, cdFile, self, stdout, stderr)
 	}
 }
 
 // changeDir hands dir to the shell function, or prints it if ff was started
 // without the function.
-func changeDir(dir, cdFile string, stdout, stderr io.Writer) int {
+func changeDir(dir, cdFile, self string, stdout, stderr io.Writer) int {
 	if cdFile != "" {
 		if err := os.WriteFile(cdFile, []byte(dir), 0o600); err != nil {
 			return fail(stderr, err)
@@ -179,14 +179,10 @@ func changeDir(dir, cdFile string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	fmt.Fprintln(stdout, dir)
-	name, command := filepath.Base(os.Getenv("SHELL")), `eval "$(ff init %s)"`
-	switch name {
-	case "fish":
-		command = "ff init %s | source"
-	case "bash", "zsh":
-	default:
+	name := filepath.Base(os.Getenv("SHELL"))
+	if name != "zsh" && name != "fish" {
 		name = "bash"
 	}
-	fmt.Fprintf(stderr, "ℹ️  To change directory with Enter, add this to your shell config:\n  "+command+"\n", name)
+	fmt.Fprintf(stderr, "ℹ️  To change directory with Enter, add this to your shell config:\n  %s\n", shell.Line(name, self))
 	return 0
 }

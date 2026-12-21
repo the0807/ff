@@ -55,10 +55,25 @@ end
 func Init(name, self string) (string, error) {
 	switch name {
 	case "bash", "zsh":
-		return strings.Replace(posix, "SELF", "'"+strings.ReplaceAll(self, "'", `'\''`)+"'", 1), nil
+		return strings.Replace(posix, "SELF", quote(name, self), 1), nil
 	case "fish":
-		quoted := strings.NewReplacer(`\`, `\\`, "'", `\'`).Replace(self)
-		return strings.Replace(fish, "SELF", "'"+quoted+"'", 1), nil
+		return strings.Replace(fish, "SELF", quote(name, self), 1), nil
 	}
 	return "", fmt.Errorf("unsupported shell: %s", name)
+}
+
+// Line returns the line for the shell's config file that loads the function.
+// It uses the full path of the binary, which is usually not on PATH.
+func Line(name, self string) string {
+	if name == "fish" {
+		return quote(name, self) + " init fish | source"
+	}
+	return fmt.Sprintf(`eval "$(%s init %s)"`, quote(name, self), name)
+}
+
+func quote(shell, s string) string {
+	if shell == "fish" {
+		return "'" + strings.NewReplacer(`\`, `\\`, "'", `\'`).Replace(s) + "'"
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

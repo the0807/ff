@@ -25,6 +25,9 @@ func TestEditorArgs(t *testing.T) {
 		{"code file", code, "vim", "a b", 0, []string{"code", "a b"}},
 		{"editor line", tools.Set{}, "nvim -p", "a b", 12, []string{"sh", "-c", `nvim -p "$@"`, "ff", "+12", "a b"}},
 		{"editor file", tools.Set{}, "nvim", "a b", 0, []string{"sh", "-c", `nvim "$@"`, "ff", "a b"}},
+		{"VSCode as editor", tools.Set{}, "code --wait", "a b", 12, []string{"sh", "-c", `code --wait "$@"`, "ff", "--goto", "a b:12"}},
+		{"VSCode fork", tools.Set{}, "/opt/bin/cursor", "a", 12, []string{"sh", "-c", `/opt/bin/cursor "$@"`, "ff", "--goto", "a:12"}},
+		{"VSCode as editor, no line", tools.Set{}, "code", "a", 0, []string{"sh", "-c", `code "$@"`, "ff", "a"}},
 		{"default", tools.Set{}, "", "-a", 0, []string{"sh", "-c", `vi "$@"`, "ff", "./-a"}},
 	}
 	for _, c := range cases {

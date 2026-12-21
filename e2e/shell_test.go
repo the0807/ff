@@ -124,7 +124,7 @@ func TestBareEnter(t *testing.T) {
 	tm.send("txt")
 	tm.waitFor("1/")
 	tm.send(enter)
-	tm.waitFor("init zsh")
+	tm.waitFor(`eval "$('` + binary + `' init zsh)"`)
 	if code := tm.wait(); code != 0 {
 		t.Errorf("exit code %d, want 0", code)
 	}

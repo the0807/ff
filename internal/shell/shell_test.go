@@ -16,6 +16,18 @@ func TestInit(t *testing.T) {
 	}
 }
 
+func TestLine(t *testing.T) {
+	for name, want := range map[string]string{
+		"zsh":  `eval "$('/a b/ff' init zsh)"`,
+		"bash": `eval "$('/a b/ff' init bash)"`,
+		"fish": `'/a b/ff' init fish | source`,
+	} {
+		if got := Line(name, "/a b/ff"); got != want {
+			t.Errorf("%s: got %s, want %s", name, got, want)
+		}
+	}
+}
+
 func TestInitQuotesSelf(t *testing.T) {
 	for name, want := range map[string]string{
 		"zsh":  `'/it'\''s \x/ff' "$@"`,

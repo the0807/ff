@@ -29,7 +29,7 @@ func TestArgs(t *testing.T) {
 	expectArgs(t, grep, "--prompt=📝 GREP > ", "--disabled", `--delimiter=\t`, "--with-nth=3",
 		"--bind=start:reload:'/bin/ff' __grep {q}",
 		"--bind=change:reload:sleep 0.1; '/bin/ff' __grep {q}",
-		"--preview='/bin/ff' __preview grep {1} {2}", "--preview-window=+{1}-5")
+		"--preview='/bin/ff' __preview grep {1} {s2}", "--preview-window=+{1}-5")
 }
 
 func TestArgsQuotesSelf(t *testing.T) {

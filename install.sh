@@ -110,13 +110,20 @@ init_line() {
 SHELL_NAME="$(basename "${SHELL:-unknown}")"
 case "$SHELL_NAME" in
     zsh)
-        SHELL_CONFIG="$HOME/.zshrc"
+        SHELL_CONFIG="${ZDOTDIR:-$HOME}/.zshrc"
         ;;
     bash)
-        if [[ "$OSTYPE" == "darwin"* && -f "$HOME/.bash_profile" ]]; then
+        SHELL_CONFIG="$HOME/.bashrc"
+        if [ "$OS" = "darwin" ]; then
+            # Terminals on macOS start login shells, which read only the
+            # first of these files and not .bashrc.
             SHELL_CONFIG="$HOME/.bash_profile"
-        else
-            SHELL_CONFIG="$HOME/.bashrc"
+            for name in .bash_profile .bash_login .profile; do
+                if [ -f "$HOME/$name" ]; then
+                    SHELL_CONFIG="$HOME/$name"
+                    break
+                fi
+            done
         fi
         ;;
     fish)
@@ -137,7 +144,12 @@ esac
 # Replaces the lines of the old shell version with the new line, or appends
 # the new line if there are none.
 NEW_CONFIG="$DOWNLOAD_DIR/config"
-touch "$SHELL_CONFIG"
+if ! touch "$SHELL_CONFIG" 2>/dev/null || [ ! -w "$SHELL_CONFIG" ]; then
+    echo -e "${YELLOW}⚠${NC} Cannot write to $SHELL_CONFIG"
+    echo "ff is installed. To use it, add this line to your shell config:"
+    echo "  $(init_line "$SHELL_NAME")"
+    exit 0
+fi
 FF_LINE="$(init_line "$SHELL_NAME")" awk '
     BEGIN { line = ENVIRON["FF_LINE"] }
     $0 == line || /^[ \t]*(source|\.)[ \t].*\/\.config\/ff\/ff\.(sh|fish)["\047]?[ \t]*$/ {

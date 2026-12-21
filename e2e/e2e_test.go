@@ -206,6 +206,18 @@ func TestGrepFindsContent(t *testing.T) {
 	tm.wait()
 }
 
+func TestGrepPreviewKeepsSpacesInName(t *testing.T) {
+	t.Parallel()
+	dir := tree(t, " needle ")
+	if err := os.WriteFile(filepath.Join(dir, " needle "), []byte("needle\npreview works\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tm := start(t, dir, nil, binary, "grep")
+	tm.waitFor("Type to search content...")
+	tm.send("needle")
+	tm.waitFor("preview works")
+}
+
 func TestTabWithNoMatches(t *testing.T) {
 	t.Parallel()
 	tm := start(t, tree(t, "a.txt"), nil, binary)

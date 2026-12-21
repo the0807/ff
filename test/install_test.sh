@@ -16,6 +16,7 @@ new_home() {
     HOME="$(mktemp -d "$WORK/home.XXXXXX")"
     export HOME
     mkdir -p "$HOME/.config/fish"
+    unset ZDOTDIR
 }
 
 run_install() { # SHELL [BASE_URL]
@@ -26,7 +27,7 @@ run_uninstall() { echo y | SHELL="/bin/$1" bash "$ROOT/uninstall.sh" > "$HOME/lo
 
 config_of() {
     case "$1" in
-        bash) echo "$HOME/.bashrc" ;;
+        bash) if [ "$(uname)" = Darwin ]; then echo "$HOME/.bash_profile"; else echo "$HOME/.bashrc"; fi ;;
         zsh) echo "$HOME/.zshrc" ;;
         fish) echo "$HOME/.config/fish/config.fish" ;;
     esac
@@ -106,6 +107,39 @@ grep -qFx "$(line_of zsh)" "$HOME/dotfiles/zshrc" || fail "target was not update
 run_uninstall zsh || fail "uninstall failed"
 [ -L "$HOME/.zshrc" ] || fail "uninstall replaced the symlink"
 grep -q 'config/ff' "$HOME/dotfiles/zshrc" && fail "target was not cleaned"
+
+echo "zsh with ZDOTDIR"
+new_home
+export ZDOTDIR="$HOME/zsh"; mkdir "$ZDOTDIR"
+run_install zsh || fail "install failed"
+grep -qFx "$(line_of zsh)" "$ZDOTDIR/.zshrc" || fail "ZDOTDIR was ignored"
+[ ! -e "$HOME/.zshrc" ] || fail "wrote ~/.zshrc, which zsh does not read"
+run_uninstall zsh || fail "uninstall failed"
+grep -q 'config/ff' "$ZDOTDIR/.zshrc" && fail "ZDOTDIR was not cleaned"
+
+if [ "$(uname)" = Darwin ]; then
+    for file in .bash_profile .bash_login .profile; do
+        echo "macOS login bash: $file"
+        new_home
+        echo "# mine" > "$HOME/$file"; echo "# rc" > "$HOME/.bashrc"
+        run_install bash || fail "install failed"
+        [ "$(bash -lc 'type -t ff' 2>/dev/null)" = function ] || fail "ff is missing in a login shell"
+        grep -qFx "# mine" "$HOME/$file" || fail "content was lost"
+        run_uninstall bash || fail "uninstall failed"
+        grep -q 'config/ff' "$HOME/$file" && fail "$file was not cleaned"
+    done
+fi
+
+echo "read-only config"
+new_home
+echo "# mine" > "$HOME/.zshrc"; chmod 444 "$HOME/.zshrc"
+if [ -w "$HOME/.zshrc" ]; then
+    echo "  skipped: running as root"
+else
+    run_install zsh || fail "install failed"
+    grep -qF "$(line_of zsh)" "$HOME/log" || fail "no manual instructions"
+    [ "$(cat "$HOME/.zshrc")" = "# mine" ] || fail "config changed"
+fi
 
 echo "unsupported shell"
 new_home

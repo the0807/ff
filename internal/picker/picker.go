@@ -57,7 +57,7 @@ func Args(mode Mode, self, query string) []string {
 			"--with-nth=3",
 			"--bind=start:reload:"+self+" __grep {q}",
 			"--bind=change:reload:sleep 0.1; "+self+" __grep {q}",
-			"--preview="+self+" __preview grep {1} {2}",
+			"--preview="+self+" __preview grep {1} {s2}",
 			"--preview-window=+{1}-5",
 		)
 	}

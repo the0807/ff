@@ -55,7 +55,8 @@ CLEANED_FILES=0
 # Lines added by the current version and by the old shell version
 FF_LINES='source.*/\.config/ff/ff\.(sh|fish)|/\.config/ff/ff" init |^# ff - Flexible File Finder$'
 
-for config_file in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.zshrc" "$HOME/.config/fish/config.fish"; do
+for config_file in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" \
+    "$HOME/.zshrc" "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.config/fish/config.fish"; do
     if ! grep -qE "$FF_LINES" "$config_file" 2>/dev/null; then
         continue
     fi

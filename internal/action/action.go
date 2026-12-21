@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/the0807/ff/internal/tools"
 )
@@ -33,10 +34,24 @@ func EditorArgs(t tools.Set, editor, file string, line int) []string {
 		return []string{t.Code, file}
 	}
 	args := []string{"sh", "-c", editorName(t, editor) + ` "$@"`, "ff"}
-	if line > 0 {
-		args = append(args, "+"+strconv.Itoa(line))
+	switch {
+	case line > 0 && isVSCode(editor):
+		return append(args, "--goto", fmt.Sprintf("%s:%d", file, line))
+	case line > 0:
+		return append(args, "+"+strconv.Itoa(line), file)
 	}
 	return append(args, file)
+}
+
+// isVSCode reports whether editor runs VSCode or a fork of it. They do not
+// understand "+LINE" and would open it as a file.
+func isVSCode(editor string) bool {
+	command, _, _ := strings.Cut(editor, " ")
+	switch filepath.Base(command) {
+	case "code", "code-insiders", "codium", "cursor", "windsurf":
+		return true
+	}
+	return false
 }
 
 func editorName(t tools.Set, editor string) string {

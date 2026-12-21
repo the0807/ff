@@ -111,7 +111,7 @@ Then add the line for your shell to its config file:
 
 ```bash
 eval "$("$HOME/.config/ff/ff" init zsh)"          # ~/.zshrc
-eval "$("$HOME/.config/ff/ff" init bash)"         # ~/.bashrc
+eval "$("$HOME/.config/ff/ff" init bash)"         # ~/.bashrc, or ~/.bash_profile on macOS
 "$HOME/.config/ff/ff" init fish | source          # ~/.config/fish/config.fish
 ```
 
