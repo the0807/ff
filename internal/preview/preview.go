@@ -17,7 +17,7 @@ func Args(t tools.Set, path string, isDir bool, line int) []string {
 	path = tools.SafePath(path)
 	switch {
 	case isDir && t.Eza != "":
-		return []string{t.Eza, "--tree", "--color=always", "--level=2", "--icons", path}
+		return []string{t.Eza, "--tree", "--color=always", "--level=2", path}
 	case isDir && t.Tree != "":
 		return []string{t.Tree, "-C", "-L", "2", path}
 	case isDir:

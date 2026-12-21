@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests install.sh and uninstall.sh in temporary home directories.
 # Usage: scripts/build-release.sh v0.0.0-test && test/install_test.sh
+# dist/ must hold at least the archive for this system.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -47,6 +48,10 @@ for shell in bash zsh fish; do
     new_home; config="$(config_of $shell)"; line="$(line_of $shell)"
     run_install $shell || { fail "install failed"; cat "$HOME/log"; }
     [ "$("$HOME/.config/ff/ff" --version)" = "ff v0.0.0-test" ] || fail "binary does not run"
+    for tool in fd rg bat eza; do
+        "$HOME/.config/ff/bin/$tool" --version > /dev/null || fail "$tool does not run"
+    done
+    [ -s "$HOME/.config/ff/THIRD_PARTY_LICENSES.txt" ] || fail "license notices are missing"
     [ -x "$HOME/.config/ff/uninstall.sh" ] || fail "uninstall.sh is missing"
     run_install $shell || fail "second install failed"
     [ "$(grep -cFx "$line" "$config")" = 1 ] || { fail "expected one config line"; cat "$config"; }
@@ -96,6 +101,32 @@ for broken in checksum missing no-entry; do
     same "$HOME/original" "$HOME/.zshrc" "$broken: config changed"
     [ ! -e "$HOME/.config/ff/ff" ] || fail "$broken: binary was installed"
 done
+
+echo "bundled tools"
+new_home
+run_install zsh || fail "install failed"
+mkdir -p "$HOME/tree/sub"; echo 'package main' > "$HOME/tree/sub/a.go"
+# An empty PATH hides every installed tool.
+preview="$(PATH=/nonexistent "$HOME/.config/ff/ff" __preview find "$HOME/tree")"
+case "$preview" in *a.go*) ;; *) fail "eza was not used: $preview" ;; esac
+preview="$(PATH=/nonexistent "$HOME/.config/ff/ff" __preview find "$HOME/tree/sub/a.go")"
+case "$preview" in *$'\033['*) ;; *) fail "bat was not used: $preview" ;; esac
+match="$(cd "$HOME/tree" && PATH=/nonexistent "$HOME/.config/ff/ff" __grep package)"
+case "$match" in *"sub/a.go|1: package main") ;; *) fail "rg was not used: $match" ;; esac
+
+echo "tool that cannot run on this system"
+new_home
+dist="$WORK/dist-broken-tool"; mkdir -p "$dist"
+for archive in dist/ff_*.tar.gz; do
+    files="$(mktemp -d "$WORK/files.XXXXXX")"
+    tar -xzf "$archive" -C "$files"
+    printf '#!/bin/sh\nexit 127\n' > "$files/bin/eza"
+    tar -czf "$dist/$(basename "$archive")" -C "$files" ff bin uninstall.sh THIRD_PARTY_LICENSES.txt
+done
+(cd "$dist" && if command -v sha256sum >/dev/null; then sha256sum -- *; else shasum -a 256 -- *; fi > "$WORK/sums" && mv "$WORK/sums" checksums.txt)
+run_install zsh "file://$dist" || fail "install failed"
+[ ! -e "$HOME/.config/ff/bin/eza" ] || fail "broken eza was kept"
+[ -x "$HOME/.config/ff/bin/fd" ] || fail "fd is missing"
 
 echo "symlinked config"
 new_home

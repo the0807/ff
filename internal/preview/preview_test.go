@@ -20,7 +20,7 @@ func TestArgs(t *testing.T) {
 		line  int
 		want  string
 	}{
-		{"eza", all, "d", true, 0, "eza --tree --color=always --level=2 --icons d"},
+		{"eza", all, "d", true, 0, "eza --tree --color=always --level=2 d"},
 		{"tree", tools.Set{Tree: "tree"}, "d", true, 0, "tree -C -L 2 d"},
 		{"no tree tool", tools.Set{}, "d", true, 0, ""},
 		{"bat", all, "f", false, 0, "batcat --style=numbers --color=always f"},

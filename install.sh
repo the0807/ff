@@ -24,7 +24,7 @@ fail() {
     exit 1
 }
 
-# --- 1. Check the platform and optional tools ---
+# --- 1. Check the platform ---
 echo -e "${BLUE}[1/3]${NC} Checking environment..."
 
 case "$(uname -s)" in
@@ -37,21 +37,8 @@ case "$(uname -m)" in
     arm64 | aarch64) ARCH="arm64" ;;
     *) fail "Unsupported processor: $(uname -m) (amd64 and arm64 are supported)" ;;
 esac
-BINARY="ff_${OS}_${ARCH}"
+ARCHIVE="ff_${OS}_${ARCH}.tar.gz"
 echo -e "${GREEN}✓${NC} Platform: $OS/$ARCH"
-
-MISSING_TOOLS=()
-for names in "fd fdfind" "rg" "bat batcat" "eza tree"; do
-    found=0
-    for name in $names; do
-        if command -v "$name" >/dev/null 2>&1; then found=1; fi
-    done
-    if [ $found -eq 0 ]; then MISSING_TOOLS+=("${names%% *}"); fi
-done
-if [ ${#MISSING_TOOLS[@]} -gt 0 ]; then
-    echo -e "${YELLOW}i${NC} Optional tools missing: ${MISSING_TOOLS[*]}"
-    echo -e "  ${YELLOW}(Install these for better experience)${NC}"
-fi
 
 # --- 2. Download, verify and install ---
 echo ""
@@ -78,21 +65,29 @@ checksum() {
     fi | cut -d ' ' -f 1
 }
 
-FILES=("$BINARY" "uninstall.sh")
 download checksums.txt
-for file in "${FILES[@]}"; do
-    download "$file"
-    expected="$(awk -v name="$file" '$2 == name { print $1 }' "$DOWNLOAD_DIR/checksums.txt")"
-    if [ -z "$expected" ] || [ "$expected" != "$(checksum "$DOWNLOAD_DIR/$file")" ]; then
-        fail "Checksum mismatch: $file"
-    fi
-done
+download "$ARCHIVE"
+expected="$(awk -v name="$ARCHIVE" '$2 == name { print $1 }' "$DOWNLOAD_DIR/checksums.txt")"
+if [ -z "$expected" ] || [ "$expected" != "$(checksum "$DOWNLOAD_DIR/$ARCHIVE")" ]; then
+    fail "Checksum mismatch: $ARCHIVE"
+fi
 echo -e "${GREEN}✓${NC} Downloaded and verified"
 
+FILES="$DOWNLOAD_DIR/files"
+mkdir "$FILES"
+tar -xzof "$DOWNLOAD_DIR/$ARCHIVE" -C "$FILES"
+
+# Leave out tools that do not run here. ff then uses a standard tool instead.
+for tool in "$FILES"/bin/*; do
+    if ! "$tool" --version >/dev/null 2>&1; then
+        echo -e "${YELLOW}i${NC} $(basename "$tool") does not run on this system and was left out"
+        rm -f "$tool"
+    fi
+done
+
 mkdir -p "$INSTALL_DIR"
-chmod 755 "$DOWNLOAD_DIR/$BINARY" "$DOWNLOAD_DIR/uninstall.sh"
-mv -f "$DOWNLOAD_DIR/$BINARY" "$INSTALL_DIR/ff"
-mv -f "$DOWNLOAD_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
+rm -rf "$INSTALL_DIR/bin"
+mv -f "$FILES"/* "$INSTALL_DIR/"
 echo -e "${GREEN}✓${NC} Installed: $INSTALL_DIR/ff"
 
 # --- 3. Update the shell config ---

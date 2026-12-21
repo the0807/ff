@@ -14,7 +14,8 @@ jobs:
   release:
     name: Release
     needs: test
-    runs-on: ubuntu-latest
+    # macOS can build eza for both macOS platforms. The rest is cross-compiled.
+    runs-on: macos-latest
     permissions:
       contents: write
     steps:

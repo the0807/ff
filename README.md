@@ -32,11 +32,11 @@ A powerful interactive file search and navigation tool with [fzf](https://github
 - 🔄 **Dual Mode Operation**: Instantly switch between Find mode and Grep mode with a single `TAB` keypress
 - 👀 **Live Preview**: Real-time file content preview with syntax highlighting
 - 🎨 **Syntax Highlighting**: Beautiful code display using `bat`/`batcat`
-- 🌳 **Directory Trees**: Visual directory structure using `eza` or `tree`
+- 🌳 **Directory Trees**: Visual directory structure using `eza`
 - ⚡ **Lightning Fast**: High-speed searching with `fd` and `ripgrep`
 - 📝 **Editor Integration**: Direct file opening in VSCode or your preferred editor
 - 🎯 **Jump to Line**: Navigate directly to matched lines in Grep mode
-- 🔧 **Smart Fallbacks**: Works with standard Unix tools when optional dependencies aren't available
+- 📦 **Nothing Else to Install**: Every tool it needs is included
 - 🎨 **Beautiful UI**: Polished interface with icons, colors, and intuitive controls
 
 ## 📋 Requirements
@@ -44,38 +44,18 @@ A powerful interactive file search and navigation tool with [fzf](https://github
 - **macOS or Linux** (amd64 or arm64)
 - **Bash, Zsh or Fish**
 
-`fzf` is built in, so you do not need to install it.
+You do not need to install anything else. `ff` comes with everything it uses:
 
-### Optional (Highly Recommended)
-Install these for the best experience:
+| Tool                                             | Purpose                      |
+| ------------------------------------------------ | ---------------------------- |
+| [fzf](https://github.com/junegunn/fzf)           | Interactive list (built in)  |
+| [fd](https://github.com/sharkdp/fd)              | File search                  |
+| [ripgrep](https://github.com/BurntSushi/ripgrep) | Content search               |
+| [bat](https://github.com/sharkdp/bat)            | Previews with colors         |
+| [eza](https://github.com/eza-community/eza)      | Directory trees              |
 
-| Tool              | Purpose                           | Fallback                |
-| ----------------- | --------------------------------- | ----------------------- |
-| `fd`              | Fast file finder                  | `find`                  |
-| `ripgrep` (rg)    | Lightning-fast content search     | `grep`                  |
-| `bat` or `batcat` | Syntax-highlighted previews       | `cat`                   |
-| `eza`             | Modern directory trees            | `tree` or basic display |
-| `tree`            | Directory structure visualization | Basic display           |
-
-> **Note:** To see icons in directory trees when using `eza`, you need to install a [Nerd Font](https://www.nerdfonts.com/). Popular choices include:
-> - [JetBrains Mono Nerd Font](https://www.nerdfonts.com/font-downloads)
-> - [Fira Code Nerd Font](https://www.nerdfonts.com/font-downloads)
-> - [Hack Nerd Font](https://www.nerdfonts.com/font-downloads)
->
-> After installation, configure your terminal to use the Nerd Font.
-
-## 📦 Installing Optional Tools
-
-### macOS (Homebrew)
-```bash
-brew install fd ripgrep bat eza tree
-```
-
-### Ubuntu/Debian
-```bash
-sudo apt update
-sudo apt install fd-find ripgrep bat eza tree
-```
+If `fd`, `rg`, `bat` or `eza` is already installed, `ff` uses your version. Otherwise it uses its own copy in
+`~/.config/ff/bin/`, which is not added to your `PATH`.
 
 ## 🚀 Installation
 
@@ -98,7 +78,8 @@ ff update
 
 ### Build from Source
 
-You need [Go](https://go.dev/dl/).
+You need [Go](https://go.dev/dl/). This builds only `ff` itself: install `fd`, `ripgrep`, `bat` and `eza` for the best experience.
+Without them `ff` uses `find`, `grep`, `cat` and `tree`.
 
 ```bash
 git clone https://github.com/the0807/ff.git
@@ -228,13 +209,13 @@ set -gx FF_EDITOR nvim
 ## 🎯 How It Works
 
 ### Find Mode
-1. Uses `fd` (or `find`) to list all files and directories
+1. Uses `fd` to list all files and directories
 2. Passes results to the built-in `fzf` for interactive filtering
 3. Shows file previews using `bat` (with syntax highlighting)
-4. Shows directory trees using `eza` or `tree`
+4. Shows directory trees using `eza`
 
 ### Grep Mode
-1. Uses `ripgrep` (or `grep`) to search file contents as you type
+1. Uses `ripgrep` to search file contents as you type
 2. Results show filename, line number, and matched content
 3. Preview highlights the matched line in context
 4. Opening with `Ctrl-O` jumps directly to the matched line
@@ -244,16 +225,6 @@ set -gx FF_EDITOR nvim
 ### Enter prints a path instead of changing directory
 `ff` was started without its shell function. Run the [install command](#-installation) again, or add the line from
 [Build from Source](#build-from-source) to your shell config, and open a new terminal.
-
-### Preview not displaying properly
-Install the optional tools for better previews:
-```bash
-# macOS
-brew install bat eza tree
-
-# Ubuntu/Debian
-sudo apt install bat eza tree
-```
 
 ### Editor not opening files
 Check your editor settings:
@@ -282,6 +253,8 @@ Contributions are welcome! Feel free to:
 ## 📄 License
 
 MIT License - Feel free to use, modify, and distribute.
+
+The tools that come with `ff` have their own licenses. See `~/.config/ff/THIRD_PARTY_LICENSES.txt`.
 
 ## 🙏 Acknowledgments
 

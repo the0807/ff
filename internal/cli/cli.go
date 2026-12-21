@@ -82,8 +82,16 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 	return 2
 }
 
+// detect finds the tools. The ones shipped with ff are in bin/ next to it.
 func detect() tools.Set {
-	return tools.Detect(exec.LookPath)
+	bin := ""
+	if self, err := os.Executable(); err == nil {
+		if real, err := filepath.EvalSymlinks(self); err == nil {
+			self = real
+		}
+		bin = filepath.Join(filepath.Dir(self), "bin")
+	}
+	return tools.Detect(exec.LookPath, bin)
 }
 
 func fail(stderr io.Writer, err error) int {

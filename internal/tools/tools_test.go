@@ -2,6 +2,8 @@ package tools
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -29,10 +31,28 @@ func TestDetect(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := Detect(lookFor(c.found...)); got != c.want {
+			if got := Detect(lookFor(c.found...), t.TempDir()); got != c.want {
 				t.Errorf("got %+v, want %+v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestDetectBundled(t *testing.T) {
+	bin := t.TempDir()
+	for _, name := range []string{"fd", "rg", "bat", "eza"} {
+		if err := os.WriteFile(filepath.Join(bin, name), nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := Set{Fd: bin + "/fd", Rg: bin + "/rg", Bat: bin + "/bat", Eza: bin + "/eza"}
+	if got := Detect(lookFor(), bin); got != want {
+		t.Errorf("nothing installed: got %+v, want %+v", got, want)
+	}
+	// Installed tools win, also under their Debian names.
+	want = Set{Fd: "fdfind", Rg: "rg", Bat: "batcat", Eza: bin + "/eza"}
+	if got := Detect(lookFor("fdfind", "rg", "batcat"), bin); got != want {
+		t.Errorf("some installed: got %+v, want %+v", got, want)
 	}
 }
 

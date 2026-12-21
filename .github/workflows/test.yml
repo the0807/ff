@@ -32,18 +32,23 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh fish ripgrep
+          sudo apt-get install -y zsh fish
 
       - name: Install shells and tools (macOS)
         if: runner.os == 'macOS'
-        run: brew install fish ripgrep
+        run: brew install fish
 
       - name: Check code
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
-          bash -n install.sh
-          bash -n uninstall.sh
+          for file in install.sh uninstall.sh scripts/*.sh test/*.sh; do bash -n "$file"; done
+
+      - name: Build the release archive for this system
+        run: |
+          platform="$(go env GOOS)/$(go env GOARCH)"
+          scripts/build-release.sh v0.0.0-test "$platform"
+          echo "$PWD/.cache/tools/${platform/\//_}" >> "$GITHUB_PATH"
 
       - name: Test
         env:
@@ -51,6 +56,4 @@ jobs:
         run: go test ./...
 
       - name: Test installation
-        run: |
-          scripts/build-release.sh v0.0.0-test
-          test/install_test.sh
+        run: test/install_test.sh

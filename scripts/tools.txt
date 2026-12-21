@@ -1,0 +1,17 @@
+# Official binaries shipped with ff: name, platform, SHA-256, URL.
+# To update a tool, change its lines here. eza has no official macOS binaries,
+# so build-tools.sh builds those from source. Its version is set there.
+fd darwin/arm64 81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162 https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-aarch64-apple-darwin.tar.gz
+fd linux/arm64 63ea52cb31586e6d98efa2f06d73d542f16c7d0c4af0f07b579aaf9714cf907a https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-aarch64-unknown-linux-musl.tar.gz
+fd darwin/amd64 0f02e6000a8c896cd254cf4dccc7da1e604e77a32c6783609eed5e4cb07785e3 https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-x86_64-apple-darwin.tar.gz
+fd linux/amd64 7e2d07fa2b8807642aaec67b7e2972a9fbe4db26fcb340a7372392db42b26694 https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-x86_64-unknown-linux-musl.tar.gz
+rg darwin/arm64 5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1 https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz
+rg linux/arm64 374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110 https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz
+rg darwin/amd64 aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-apple-darwin.tar.gz
+rg linux/amd64 54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0 https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz
+bat darwin/arm64 3bd50d70e1a2c52c57b4ffaaee3113595ec970604bf1b4e2e0992e3e1752c23b https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-aarch64-apple-darwin.tar.gz
+bat linux/arm64 4a071fc6bcf3cd6eca70981b172cf0f0e25ba8caa286daddaf4303576172f9bd https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-aarch64-unknown-linux-musl.tar.gz
+bat darwin/amd64 29029a4aaecef1ec873aa319047bf70803026bd3eaff664011fff650f73355f9 https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-x86_64-apple-darwin.tar.gz
+bat linux/amd64 350b244087c555d316f82c3c2ee45e3273b4dac2530890be892452eb8aa3d22c https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-x86_64-unknown-linux-musl.tar.gz
+eza linux/arm64 1c01b578b5bd3f23b7de5a4b41936cde20fb16ff16a03e63266317ac1eb821e0 https://github.com/eza-community/eza/releases/download/v0.23.5/eza_aarch64-unknown-linux-gnu_no_libgit.tar.gz
+eza linux/amd64 e06eebab74b73d6b7d51a796a353824b001bea82df077706382e100815d28904 https://github.com/eza-community/eza/releases/download/v0.23.5/eza_x86_64-unknown-linux-musl.tar.gz

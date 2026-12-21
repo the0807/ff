@@ -1,7 +1,9 @@
 package update
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -14,6 +16,24 @@ import (
 )
 
 const newBinary = "new binary"
+
+const asset = "ff_linux_arm64.tar.gz"
+
+// archive packs name, content pairs.
+func archive(files ...string) string {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for i := 0; i < len(files); i += 2 {
+		_ = tw.WriteHeader(&tar.Header{Name: files[i], Mode: 0o755, Size: int64(len(files[i+1])), Typeflag: tar.TypeReg})
+		_, _ = tw.Write([]byte(files[i+1]))
+	}
+	tw.Close()
+	gz.Close()
+	return buf.String()
+}
+
+var release = archive("ff", newBinary, "bin/fd", "new fd", "uninstall.sh", "new uninstall")
 
 func sums(content, name string) string {
 	return fmt.Sprintf("%x  other\n%x  %s\n", sha256.Sum256(nil), sha256.Sum256([]byte(content)), name)
@@ -29,12 +49,12 @@ func setup(t *testing.T, override map[string]http.HandlerFunc) (u Updater, reque
 			http.Redirect(w, r, "/releases/tag/v1.1.0", http.StatusFound)
 		},
 		// GitHub redirects downloads to another host.
-		base + "ff_linux_arm64": func(w http.ResponseWriter, r *http.Request) {
+		base + asset: func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/cdn", http.StatusFound)
 		},
-		"/cdn": func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, newBinary) },
+		"/cdn": func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, release) },
 		base + "checksums.txt": func(w http.ResponseWriter, r *http.Request) {
-			fmt.Fprint(w, sums(newBinary, "ff_linux_arm64"))
+			fmt.Fprint(w, sums(release, asset))
 		},
 	}
 	for path, h := range override {
@@ -67,9 +87,18 @@ func expectFile(t *testing.T, path, want string) {
 	if err != nil || string(got) != want {
 		t.Errorf("%s holds %q, %v; want %q", path, got, err, want)
 	}
-	entries, _ := os.ReadDir(filepath.Dir(path))
-	if len(entries) != 1 {
-		t.Errorf("extra files left: %v", entries)
+}
+
+// expectEntries checks for leftover temporary files.
+func expectEntries(t *testing.T, dir string, want ...string) {
+	t.Helper()
+	entries, _ := os.ReadDir(dir)
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("%s holds %q, want %q", dir, got, want)
 	}
 }
 
@@ -83,6 +112,10 @@ func TestUpdate(t *testing.T) {
 		t.Errorf("stdout %q, want %q", out.String(), want)
 	}
 	expectFile(t, u.ExePath, newBinary)
+	dir := filepath.Dir(u.ExePath)
+	expectFile(t, filepath.Join(dir, "bin/fd"), "new fd")
+	expectFile(t, filepath.Join(dir, "uninstall.sh"), "new uninstall")
+	expectEntries(t, dir, "bin", "ff", "uninstall.sh")
 	if info, _ := os.Stat(u.ExePath); info.Mode().Perm() != 0o755 {
 		t.Errorf("mode %v", info.Mode())
 	}
@@ -110,13 +143,13 @@ func TestFailuresKeepOldBinary(t *testing.T) {
 	}
 	const sumsPath = "/releases/download/v1.1.0/checksums.txt"
 	cases := map[string]map[string]http.HandlerFunc{
-		"checksum mismatch": {sumsPath: text(sums("something else", "ff_linux_arm64"))},
-		"no checksum":       {sumsPath: text(sums(newBinary, "ff_linux_amd64"))},
+		"checksum mismatch": {sumsPath: text(sums("something else", asset))},
+		"no checksum":       {sumsPath: text(sums(release, "ff_linux_amd64.tar.gz"))},
 		"checksums missing": {sumsPath: http.NotFound},
 		"binary missing":    {"/cdn": http.NotFound},
 		"cut off": {"/cdn": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Length", "100")
-			fmt.Fprint(w, newBinary)
+			fmt.Fprint(w, "cut")
 		}},
 		"no release": {"/releases/latest": func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/releases", http.StatusFound)
@@ -134,6 +167,32 @@ func TestFailuresKeepOldBinary(t *testing.T) {
 				t.Errorf("stdout %q", out.String())
 			}
 			expectFile(t, u.ExePath, "old")
+			expectEntries(t, filepath.Dir(u.ExePath), "ff")
+		})
+	}
+}
+
+func TestBadArchives(t *testing.T) {
+	for name, content := range map[string]string{
+		"not an archive": "plain text",
+		"no ff":          archive("bin/fd", "new fd"),
+		"escapes":        archive("../evil", "x", "ff", newBinary),
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, _ := setup(t, map[string]http.HandlerFunc{
+				"/cdn": func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, content) },
+				"/releases/download/v1.1.0/checksums.txt": func(w http.ResponseWriter, r *http.Request) {
+					fmt.Fprint(w, sums(content, asset))
+				},
+			})
+			if err := u.Run(context.Background(), &bytes.Buffer{}); err == nil {
+				t.Error("no error")
+			}
+			expectFile(t, u.ExePath, "old")
+			expectEntries(t, filepath.Dir(u.ExePath), "ff")
+			if _, err := os.Stat(filepath.Join(filepath.Dir(u.ExePath), "../evil")); err == nil {
+				t.Error("wrote outside the directory")
+			}
 		})
 	}
 }
