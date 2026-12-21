@@ -117,6 +117,9 @@ func lines(ctx context.Context, args []string, emit func([]byte) bool) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	// Killing the command does not close the pipe if a child still holds it.
+	stop := context.AfterFunc(ctx, func() { stdout.Close() })
+	defer stop()
 
 	reader := bufio.NewReader(stdout)
 	for {
