@@ -36,6 +36,27 @@ func TestEditorArgs(t *testing.T) {
 	}
 }
 
+func TestFFEditor(t *testing.T) {
+	code := tools.Set{Code: "code", Rg: "rg"}
+	cases := []struct {
+		name       string
+		env        map[string]string
+		wantSet    tools.Set
+		wantEditor string
+	}{
+		{"FF_EDITOR wins", map[string]string{"FF_EDITOR": "nvim", "EDITOR": "vim"}, tools.Set{Rg: "rg"}, "nvim"},
+		{"without it", map[string]string{"EDITOR": "vim"}, code, "vim"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			set, editor := ChooseEditor(code, func(name string) string { return c.env[name] })
+			if set != c.wantSet || editor != c.wantEditor {
+				t.Errorf("got %+v, %q", set, editor)
+			}
+		})
+	}
+}
+
 func TestOpen(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := os.WriteFile("a b", nil, 0o644); err != nil {

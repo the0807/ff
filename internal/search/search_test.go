@@ -114,9 +114,31 @@ func TestRecordRoundTrip(t *testing.T) {
 func TestGrep(t *testing.T) {
 	eachBackend(t, func(t *testing.T, set tools.Set) {
 		inDir(t, map[string]string{"a|b.txt": "one\nneedle: 3\n", "other.txt": "nothing\n"})
-		want := []Record{{Line: 2, File: "a|b.txt", Display: "a|b.txt|2"}}
+		want := []Record{{Line: 2, File: "a|b.txt", Display: "a|b.txt|2: needle: 3"}}
 		if got := grep(t, set, "needle"); !reflect.DeepEqual(got, want) {
 			t.Errorf("got %+v, want %+v", got, want)
+		}
+	})
+}
+
+func TestGrepDisplay(t *testing.T) {
+	eachBackend(t, func(t *testing.T, set tools.Set) {
+		inDir(t, map[string]string{
+			"a.go":     "\n\t func\tmain() {\r\n",
+			"color.go": "\x1b[31mred main\n",
+			"long.go":  "main" + strings.Repeat("가", 300) + "\n",
+		})
+		got := map[string]string{}
+		for _, r := range grep(t, set, "main") {
+			got[r.File] = r.Display
+		}
+		want := map[string]string{
+			"a.go":     "a.go|2: func main() {",
+			"color.go": "color.go|1: [31mred main",
+			"long.go":  "long.go|1: main" + strings.Repeat("가", 196) + "…",
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 }

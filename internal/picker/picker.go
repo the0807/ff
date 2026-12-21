@@ -22,14 +22,15 @@ const (
 
 // Result is what the user chose. Item is empty when nothing matched.
 type Result struct {
+	Query    string
 	Key      string // "", "tab" or "ctrl-o"; "" means Enter
 	Item     string
 	Canceled bool
 }
 
 // Args returns the fzf options for a mode. fzf runs self, the path of this
-// binary, to search content and to show previews.
-func Args(mode Mode, self string) []string {
+// binary, to search content and to show previews. query is typed in advance.
+func Args(mode Mode, self, query string) []string {
 	self = "'" + strings.ReplaceAll(self, "'", `'\''`) + "'"
 	args := []string{
 		"--height=60%",
@@ -45,6 +46,8 @@ func Args(mode Mode, self string) []string {
 		"--bind=ctrl-u:preview-up,ctrl-d:preview-down",
 		"--with-shell=sh -c",
 		"--preview-window=right:60%",
+		"--print-query",
+		"--query=" + query,
 	}
 	if mode == Grep {
 		return append(args,
@@ -66,8 +69,8 @@ func Args(mode Mode, self string) []string {
 }
 
 // Pick shows the list and waits for the user's choice.
-func Pick(ctx context.Context, mode Mode, self string, t tools.Set) (Result, error) {
-	options, err := fzf.ParseOptions(false, Args(mode, self))
+func Pick(ctx context.Context, mode Mode, self, query string, t tools.Set) (Result, error) {
+	options, err := fzf.ParseOptions(false, Args(mode, self, query))
 	if err != nil {
 		return Result{}, err
 	}
@@ -75,13 +78,18 @@ func Pick(ctx context.Context, mode Mode, self string, t tools.Set) (Result, err
 	options.Printer = func(s string) { output = append(output, s) }
 
 	ctx, cancel := context.WithCancel(ctx)
-	input := make(chan string)
-	options.Input = input
 	loaded := make(chan error, 1)
-	go func() {
-		defer close(input)
-		loaded <- load(ctx, mode, t, input)
-	}()
+	if mode == Find {
+		input := make(chan string)
+		options.Input = input
+		go func() {
+			defer close(input)
+			loaded <- find(ctx, t, input)
+		}()
+	} else {
+		// fzf runs the start:reload command itself, but only without Input.
+		loaded <- nil
+	}
 
 	code, err := fzf.Run(options)
 	cancel()
@@ -93,11 +101,10 @@ func Pick(ctx context.Context, mode Mode, self string, t tools.Set) (Result, err
 			return Result{}, loadErr
 		}
 		var result Result
-		if len(output) > 0 {
-			result.Key = output[0]
-		}
-		if len(output) > 1 {
-			result.Item = output[1]
+		for i, field := range []*string{&result.Query, &result.Key, &result.Item} {
+			if i < len(output) {
+				*field = output[i]
+			}
 		}
 		return result, nil
 	case fzf.ExitInterrupt:
@@ -109,18 +116,13 @@ func Pick(ctx context.Context, mode Mode, self string, t tools.Set) (Result, err
 	return Result{}, err
 }
 
-func load(ctx context.Context, mode Mode, t tools.Set, input chan<- string) error {
-	emit := func(s string) bool {
+func find(ctx context.Context, t tools.Set, input chan<- string) error {
+	return search.Find(ctx, t, func(s string) bool {
 		select {
 		case input <- s:
 			return true
 		case <-ctx.Done():
 			return false
 		}
-	}
-	if mode == Grep {
-		emit(search.Record{Display: search.Guide}.String())
-		return nil
-	}
-	return search.Find(ctx, t, emit)
+	})
 }

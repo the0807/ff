@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/the0807/ff/internal/tools"
 )
@@ -60,7 +61,7 @@ func Find(ctx context.Context, t tools.Set, emit func(string) bool) error {
 
 func grepArgs(t tools.Set, query string) []string {
 	if t.Rg != "" {
-		return []string{t.Rg, "--column", "--line-number", "--no-heading", "--color=never", "--smart-case", "--null", "--", query}
+		return []string{t.Rg, "--line-number", "--no-heading", "--color=never", "--smart-case", "--null", "--", query}
 	}
 	return []string{"grep", "-Rni", "--color=never", "--null", "--", query, "."}
 }
@@ -81,14 +82,14 @@ func Grep(ctx context.Context, t tools.Set, query string, w io.Writer) error {
 	return errors.Join(err, writeErr)
 }
 
-// parseMatch reads "FILE\0LINE:..." and rejects other output, such as
+// parseMatch reads "FILE\0LINE:TEXT" and rejects other output, such as
 // messages about binary files.
 func parseMatch(line []byte) (Record, bool) {
 	file, rest, ok := bytes.Cut(line, []byte{0})
 	if !ok {
 		return Record{}, false
 	}
-	number, _, ok := bytes.Cut(rest, []byte{':'})
+	number, text, ok := bytes.Cut(rest, []byte{':'})
 	if !ok {
 		return Record{}, false
 	}
@@ -97,7 +98,25 @@ func parseMatch(line []byte) (Record, bool) {
 		return Record{}, false
 	}
 	name := strings.TrimPrefix(string(file), "./")
-	return Record{Line: n, File: name, Display: fmt.Sprintf("%s|%d", name, n)}, true
+	return Record{Line: n, File: name, Display: fmt.Sprintf("%s|%d: %s", name, n, displayText(text))}, true
+}
+
+const maxDisplayText = 200
+
+// displayText makes a matched line safe to show in the list. Tabs would end
+// the field, and escape codes in the file would color the list.
+func displayText(line []byte) string {
+	text := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(string(line), "�"))
+	text = strings.TrimSpace(text)
+	if runes := []rune(text); len(runes) > maxDisplayText {
+		return string(runes[:maxDisplayText]) + "…"
+	}
+	return text
 }
 
 // lines runs a command and calls emit for each output line until it returns

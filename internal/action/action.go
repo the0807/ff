@@ -12,6 +12,16 @@ import (
 	"github.com/the0807/ff/internal/tools"
 )
 
+// ChooseEditor applies the user's settings. FF_EDITOR replaces every other
+// choice, including VSCode, so the returned Set has no Code then.
+func ChooseEditor(t tools.Set, getenv func(string) string) (tools.Set, string) {
+	if editor := getenv("FF_EDITOR"); editor != "" {
+		t.Code = ""
+		return t, editor
+	}
+	return t, getenv("EDITOR")
+}
+
 // EditorArgs returns the command that opens file, at line if it is above 0.
 // VSCode comes first, then editor, then vi. editor may include arguments.
 func EditorArgs(t tools.Set, editor, file string, line int) []string {

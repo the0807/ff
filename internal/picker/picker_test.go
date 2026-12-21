@@ -18,13 +18,13 @@ func TestArgs(t *testing.T) {
 	common := []string{
 		"--height=60%", "--layout=reverse", "--border", "--info=inline", "--pointer=>", "--marker=✓", "--ansi",
 		"--expect=tab,ctrl-o", "--cycle", "--header=TAB: switch | ENTER: cd | CTRL-O: open",
-		"--bind=ctrl-u:preview-up,ctrl-d:preview-down", "--with-shell=sh -c", "--preview-window=right:60%",
+		"--bind=ctrl-u:preview-up,ctrl-d:preview-down", "--with-shell=sh -c", "--preview-window=right:60%", "--print-query", "--query=",
 	}
-	find := Args(Find, "/bin/ff")
+	find := Args(Find, "/bin/ff", "")
 	expectArgs(t, find, common...)
 	expectArgs(t, find, "--prompt=🔍 FIND > ", "-i", "--preview='/bin/ff' __preview find {}")
 
-	grep := Args(Grep, "/bin/ff")
+	grep := Args(Grep, "/bin/ff", "")
 	expectArgs(t, grep, common...)
 	expectArgs(t, grep, "--prompt=📝 GREP > ", "--disabled", `--delimiter=\t`, "--with-nth=3",
 		"--bind=start:reload:'/bin/ff' __grep {q}",
@@ -33,5 +33,5 @@ func TestArgs(t *testing.T) {
 }
 
 func TestArgsQuotesSelf(t *testing.T) {
-	expectArgs(t, Args(Find, "/it's/ff"), `--preview='/it'\''s/ff' __preview find {}`)
+	expectArgs(t, Args(Find, "/it's/ff", "a b"), `--preview='/it'\''s/ff' __preview find {}`, "--query=a b")
 }

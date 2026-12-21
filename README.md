@@ -154,7 +154,7 @@ ff update   # Update to the latest release
 | -------- | -------------------------------------------------- |
 | `Enter`  | Navigate to file/directory                         |
 | `Ctrl-O` | Open file in editor (at matched line in Grep mode) |
-| `TAB`    | Toggle between Find and Grep mode                  |
+| `TAB`    | Toggle between Find and Grep mode, keeping your query |
 | `Ctrl-U` | Scroll preview up                                  |
 | `Ctrl-D` | Scroll preview down                                |
 | `Esc`    | Exit                                               |
@@ -213,15 +213,16 @@ $ pwd  # You're now in the file's directory
 
 ### Change Default Editor
 
-By default, `ff` uses VSCode (`code`) if available, otherwise falls back to `$EDITOR`. To customize:
+`ff` uses the first of these that is available: `$FF_EDITOR`, VSCode (`code`), `$EDITOR`, `vi`.
+
+To always use your own editor, even if VSCode is installed, set `FF_EDITOR`:
 
 ```bash
 # Add to ~/.zshrc or ~/.bashrc
-export EDITOR=nvim     # Neovim
-# or
-export EDITOR=vim      # Vim
-# or
-export EDITOR=nano     # Nano
+export FF_EDITOR=nvim
+
+# Or for fish, in ~/.config/fish/config.fish
+set -gx FF_EDITOR nvim
 ```
 
 ## 🎯 How It Works
@@ -255,12 +256,12 @@ sudo apt install bat eza tree
 ```
 
 ### Editor not opening files
-Check your `EDITOR` environment variable:
+Check your editor settings:
 ```bash
-echo $EDITOR
+echo $FF_EDITOR $EDITOR
 
 # If empty or not your preferred editor, set it:
-export EDITOR=vim  # or your preferred editor
+export FF_EDITOR=vim  # or your preferred editor
 ```
 
 ### VSCode not opening at the correct line

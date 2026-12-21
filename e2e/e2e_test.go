@@ -216,6 +216,19 @@ func TestTabWithNoMatches(t *testing.T) {
 	tm.waitFor("GREP >")
 }
 
+func TestTabKeepsQuery(t *testing.T) {
+	t.Parallel()
+	tm := start(t, tree(t, "needle's.txt", "other.txt"), nil, binary)
+	tm.waitFor("other.txt")
+	tm.send("needle's")
+	tm.waitFor("1/")
+	tm.send(tab)
+	tm.waitFor("GREP > needle's")
+	tm.waitFor("needle's.txt|1: needle's.txt")
+	tm.send(tab)
+	tm.waitFor("FIND > needle's")
+}
+
 func TestCancelWhileLoading(t *testing.T) {
 	t.Parallel()
 	pidFile := filepath.Join(t.TempDir(), "pid")

@@ -125,14 +125,16 @@ func browse(mode picker.Mode, stdout, stderr io.Writer) int {
 	os.Unsetenv("FF_CD_FILE")
 
 	set := detect()
+	query := ""
 	for {
-		result, err := picker.Pick(context.Background(), mode, self, set)
+		result, err := picker.Pick(context.Background(), mode, self, query, set)
 		if err != nil {
 			return fail(stderr, err)
 		}
 		if result.Canceled {
 			return 0
 		}
+		query = result.Query
 		if result.Key == "tab" {
 			if mode == picker.Find {
 				mode = picker.Grep
@@ -156,7 +158,8 @@ func browse(mode picker.Mode, stdout, stderr io.Writer) int {
 			file, line = record.File, record.Line
 		}
 		if result.Key == "ctrl-o" {
-			return action.Open(set, os.Getenv("EDITOR"), file, line, stdout, stderr)
+			set, editor := action.ChooseEditor(set, os.Getenv)
+			return action.Open(set, editor, file, line, stdout, stderr)
 		}
 		dir, err := action.TargetDir(file)
 		if err != nil {
