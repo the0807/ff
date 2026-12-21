@@ -7,11 +7,14 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 
+	"github.com/the0807/ff/internal/action"
 	"github.com/the0807/ff/internal/picker"
 	"github.com/the0807/ff/internal/preview"
 	"github.com/the0807/ff/internal/search"
+	"github.com/the0807/ff/internal/shell"
 	"github.com/the0807/ff/internal/tools"
 )
 
@@ -56,17 +59,23 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 	case command == "__preview" && len(args) == 3 && args[0] == "grep":
 		line, _ := strconv.Atoi(args[1])
 		return preview.Run(detect(), args[2], line, stdout, stderr)
-	case command == "update" && len(args) == 0,
-		command == "init" && len(args) == 1 && isShell(args[0]):
+	case command == "init" && len(args) == 1:
+		self, err := os.Executable()
+		if err != nil {
+			return fail(stderr, err)
+		}
+		code, err := shell.Init(args[0], self)
+		if err != nil {
+			break
+		}
+		fmt.Fprint(stdout, code)
+		return 0
+	case command == "update" && len(args) == 0:
 		fmt.Fprintln(stderr, "not implemented")
 		return 1
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
-}
-
-func isShell(name string) bool {
-	return name == "bash" || name == "zsh" || name == "fish"
 }
 
 func detect() tools.Set {
@@ -84,6 +93,11 @@ func browse(mode picker.Mode, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
+	// An editor started by ff may run ff again. That one must not write to
+	// the file of this shell function.
+	cdFile := os.Getenv("FF_CD_FILE")
+	os.Unsetenv("FF_CD_FILE")
+
 	set := detect()
 	for {
 		result, err := picker.Pick(context.Background(), mode, self, set)
@@ -104,6 +118,7 @@ func browse(mode picker.Mode, stdout, stderr io.Writer) int {
 		if result.Item == "" {
 			return 0
 		}
+		file, line := result.Item, 0
 		if mode == picker.Grep {
 			record, err := search.ParseRecord(result.Item)
 			if err != nil {
@@ -112,8 +127,37 @@ func browse(mode picker.Mode, stdout, stderr io.Writer) int {
 			if record.File == "" {
 				continue
 			}
+			file, line = record.File, record.Line
 		}
-		fmt.Fprintln(stderr, "not implemented")
-		return 1
+		if result.Key == "ctrl-o" {
+			return action.Open(set, os.Getenv("EDITOR"), file, line, stdout, stderr)
+		}
+		dir, err := action.TargetDir(file)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		return changeDir(dir, cdFile, stdout, stderr)
 	}
+}
+
+// changeDir hands dir to the shell function, or prints it if ff was started
+// without the function.
+func changeDir(dir, cdFile string, stdout, stderr io.Writer) int {
+	if cdFile != "" {
+		if err := os.WriteFile(cdFile, []byte(dir), 0o600); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	fmt.Fprintln(stdout, dir)
+	name, command := filepath.Base(os.Getenv("SHELL")), `eval "$(ff init %s)"`
+	switch name {
+	case "fish":
+		command = "ff init %s | source"
+	case "bash", "zsh":
+	default:
+		name = "bash"
+	}
+	fmt.Fprintf(stderr, "ℹ️  To change directory with Enter, add this to your shell config:\n  "+command+"\n", name)
+	return 0
 }
