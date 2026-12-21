@@ -206,6 +206,18 @@ export FF_EDITOR=nvim
 set -gx FF_EDITOR nvim
 ```
 
+### Show Icons in Directory Trees
+
+Icons are off by default, because they need a [Nerd Font](https://www.nerdfonts.com/) in your terminal. To turn them on:
+
+```bash
+# Add to ~/.zshrc or ~/.bashrc
+export FF_ICONS=1
+
+# Or for fish, in ~/.config/fish/config.fish
+set -gx FF_ICONS 1
+```
+
 ## 🎯 How It Works
 
 ### Find Mode

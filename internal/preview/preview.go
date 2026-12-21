@@ -12,12 +12,18 @@ import (
 )
 
 // Args returns the preview command, or nil if no program can show the path.
-// A line above 0 is highlighted when the program supports it.
+// A line above 0 is highlighted when the program supports it. FF_ICONS=1 adds
+// icons to directory trees; they are off by default because they need a
+// special font.
 func Args(t tools.Set, path string, isDir bool, line int) []string {
 	path = tools.SafePath(path)
 	switch {
 	case isDir && t.Eza != "":
-		return []string{t.Eza, "--tree", "--color=always", "--level=2", path}
+		args := []string{t.Eza, "--tree", "--color=always", "--level=2"}
+		if icons := os.Getenv("FF_ICONS"); icons != "" && icons != "0" {
+			args = append(args, "--icons=always")
+		}
+		return append(args, path)
 	case isDir && t.Tree != "":
 		return []string{t.Tree, "-C", "-L", "2", path}
 	case isDir:

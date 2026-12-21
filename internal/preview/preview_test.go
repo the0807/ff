@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,6 +37,17 @@ func TestArgs(t *testing.T) {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+func TestIcons(t *testing.T) {
+	set := tools.Set{Eza: "eza"}
+	for value, want := range map[string]bool{"": false, "0": false, "1": true} {
+		t.Setenv("FF_ICONS", value)
+		got := slices.Contains(Args(set, "d", true, 0), "--icons=always")
+		if got != want {
+			t.Errorf("FF_ICONS=%q: icons %v, want %v", value, got, want)
+		}
 	}
 }
 

@@ -109,6 +109,9 @@ mkdir -p "$HOME/tree/sub"; echo 'package main' > "$HOME/tree/sub/a.go"
 # An empty PATH hides every installed tool.
 preview="$(PATH=/nonexistent "$HOME/.config/ff/ff" __preview find "$HOME/tree")"
 case "$preview" in *a.go*) ;; *) fail "eza was not used: $preview" ;; esac
+icons="$(FF_ICONS=1 PATH=/nonexistent "$HOME/.config/ff/ff" __preview find "$HOME/tree")"
+case "$icons" in *a.go*) ;; *) fail "eza failed with icons: $icons" ;; esac
+[ "$icons" != "$preview" ] || fail "FF_ICONS=1 shows no icons"
 preview="$(PATH=/nonexistent "$HOME/.config/ff/ff" __preview find "$HOME/tree/sub/a.go")"
 case "$preview" in *$'\033['*) ;; *) fail "bat was not used: $preview" ;; esac
 match="$(cd "$HOME/tree" && PATH=/nonexistent "$HOME/.config/ff/ff" __grep package)"
