@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/creack/pty v1.1.24
-	github.com/junegunn/fzf v0.67.0
+	github.com/junegunn/fzf v0.76.0
 )
 
 require (
