@@ -11,84 +11,108 @@ NC='\033[0m' # No Color
 
 # --- Installation configuration ---
 INSTALL_DIR="$HOME/.config/ff"
-REPO_BASE_URL="https://raw.githubusercontent.com/the0807/ff/main"
+BASE_URL="${FF_BASE_URL:-https://github.com/the0807/ff/releases/latest/download}"
+BACKUP_SUFFIX=".ff_backup_$(date +%Y%m%d_%H%M%S)"
 
 echo -e "${BLUE}╔════════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║   🔍 ff - Flexible File Finder Installer   ║${NC}"
 echo -e "${BLUE}╚════════════════════════════════════════════╝${NC}"
 echo ""
 
-# --- 1. Check for fzf (Required) ---
-echo -e "${BLUE}[1/4]${NC} Checking dependencies..."
-if ! command -v fzf >/dev/null 2>&1; then
-    echo -e "${RED}✗${NC} fzf is not installed!"
-    echo ""
-    echo "fzf is required for ff to work."
+fail() {
+    echo -e "${RED}✗${NC} $1" >&2
     exit 1
-fi
-echo -e "${GREEN}✓${NC} fzf found"
+}
 
-# --- Check optional dependencies ---
-OPTIONAL_TOOLS=("rg" "eza" "tree")
-FOUND_TOOLS=()
+# --- 1. Check the platform and optional tools ---
+echo -e "${BLUE}[1/3]${NC} Checking environment..."
+
+case "$(uname -s)" in
+    Darwin) OS="darwin" ;;
+    Linux) OS="linux" ;;
+    *) fail "Unsupported system: $(uname -s) (macOS and Linux are supported)" ;;
+esac
+case "$(uname -m)" in
+    x86_64 | amd64) ARCH="amd64" ;;
+    arm64 | aarch64) ARCH="arm64" ;;
+    *) fail "Unsupported processor: $(uname -m) (amd64 and arm64 are supported)" ;;
+esac
+BINARY="ff_${OS}_${ARCH}"
+echo -e "${GREEN}✓${NC} Platform: $OS/$ARCH"
+
 MISSING_TOOLS=()
-
-# Check bat/batcat separately (either one is fine)
-if command -v batcat >/dev/null 2>&1; then
-    FOUND_TOOLS+=("batcat")
-elif command -v bat >/dev/null 2>&1; then
-    FOUND_TOOLS+=("bat")
-else
-    MISSING_TOOLS+=("bat(batcat)")
-fi
-
-# Check fd/fdfind separately (either one is fine)
-if command -v fd >/dev/null 2>&1; then
-    FOUND_TOOLS+=("fd")
-elif command -v fdfind >/dev/null 2>&1; then
-    FOUND_TOOLS+=("fdfind")
-else
-    MISSING_TOOLS+=("fd(fdfind)")
-fi
-
-# Check other optional tools
-for tool in "${OPTIONAL_TOOLS[@]}"; do
-    if command -v "$tool" >/dev/null 2>&1; then
-        FOUND_TOOLS+=("$tool")
-    else
-        MISSING_TOOLS+=("$tool")
-    fi
+for names in "fd fdfind" "rg" "bat batcat" "eza tree"; do
+    found=0
+    for name in $names; do
+        if command -v "$name" >/dev/null 2>&1; then found=1; fi
+    done
+    if [ $found -eq 0 ]; then MISSING_TOOLS+=("${names%% *}"); fi
 done
-
-if [ ${#FOUND_TOOLS[@]} -gt 0 ]; then
-    echo -e "${GREEN}✓${NC} Optional tools found: ${FOUND_TOOLS[*]}"
-fi
-
 if [ ${#MISSING_TOOLS[@]} -gt 0 ]; then
     echo -e "${YELLOW}i${NC} Optional tools missing: ${MISSING_TOOLS[*]}"
     echo -e "  ${YELLOW}(Install these for better experience)${NC}"
 fi
 
-# --- 2. Detect Shell & Config File (Robust) ---
+# --- 2. Download, verify and install ---
 echo ""
-echo -e "${BLUE}[2/5]${NC} Detecting shell..."
+echo -e "${BLUE}[2/3]${NC} Downloading ff..."
 
-USER_SHELL=$(basename "$SHELL")
-SHELL_CONFIG=""
-INSTALL_FILE=""
-REPO_URL=""
+DOWNLOAD_DIR="$(mktemp -d)"
+trap 'rm -rf "$DOWNLOAD_DIR"' EXIT
 
-case "$USER_SHELL" in
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "$BASE_URL/$1" -o "$DOWNLOAD_DIR/$1"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$DOWNLOAD_DIR/$1" "$BASE_URL/$1"
+    else
+        fail "Neither curl nor wget found."
+    fi || fail "Download failed: $BASE_URL/$1"
+}
+
+checksum() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1"
+    else
+        shasum -a 256 "$1"
+    fi | cut -d ' ' -f 1
+}
+
+FILES=("$BINARY" "uninstall.sh")
+download checksums.txt
+for file in "${FILES[@]}"; do
+    download "$file"
+    expected="$(awk -v name="$file" '$2 == name { print $1 }' "$DOWNLOAD_DIR/checksums.txt")"
+    if [ -z "$expected" ] || [ "$expected" != "$(checksum "$DOWNLOAD_DIR/$file")" ]; then
+        fail "Checksum mismatch: $file"
+    fi
+done
+echo -e "${GREEN}✓${NC} Downloaded and verified"
+
+mkdir -p "$INSTALL_DIR"
+chmod 755 "$DOWNLOAD_DIR/$BINARY" "$DOWNLOAD_DIR/uninstall.sh"
+mv -f "$DOWNLOAD_DIR/$BINARY" "$INSTALL_DIR/ff"
+mv -f "$DOWNLOAD_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
+echo -e "${GREEN}✓${NC} Installed: $INSTALL_DIR/ff"
+
+# --- 3. Update the shell config ---
+echo ""
+echo -e "${BLUE}[3/3]${NC} Updating shell configuration..."
+
+init_line() {
+    if [ "$1" = "fish" ]; then
+        echo '"$HOME/.config/ff/ff" init fish | source'
+    else
+        echo "eval \"\$(\"\$HOME/.config/ff/ff\" init $1)\""
+    fi
+}
+
+SHELL_NAME="$(basename "${SHELL:-unknown}")"
+case "$SHELL_NAME" in
     zsh)
-        SHELL_NAME="zsh"
         SHELL_CONFIG="$HOME/.zshrc"
-        INSTALL_FILE="$INSTALL_DIR/ff.sh"
-        REPO_URL="$REPO_BASE_URL/ff.sh"
         ;;
     bash)
-        SHELL_NAME="bash"
-        INSTALL_FILE="$INSTALL_DIR/ff.sh"
-        REPO_URL="$REPO_BASE_URL/ff.sh"
         if [[ "$OSTYPE" == "darwin"* && -f "$HOME/.bash_profile" ]]; then
             SHELL_CONFIG="$HOME/.bash_profile"
         else
@@ -96,112 +120,49 @@ case "$USER_SHELL" in
         fi
         ;;
     fish)
-        SHELL_NAME="fish"
         SHELL_CONFIG="$HOME/.config/fish/config.fish"
-        INSTALL_FILE="$INSTALL_DIR/ff.fish"
-        REPO_URL="$REPO_BASE_URL/ff.fish"
-        # Ensure fish config directory exists
         mkdir -p "$HOME/.config/fish"
         ;;
     *)
-        echo -e "${YELLOW}⚠${NC} Could not auto-detect shell type (Current: $USER_SHELL)."
-        echo "Supported shells: bash, zsh, fish"
-        echo ""
-        echo "For bash/zsh, manually add this line to your config file:"
-        echo "  source $INSTALL_DIR/ff.sh"
-        echo ""
-        echo "For fish, manually add this line to ~/.config/fish/config.fish:"
-        echo "  source $INSTALL_DIR/ff.fish"
+        echo -e "${YELLOW}⚠${NC} Could not detect a supported shell (Current: $SHELL_NAME)."
+        echo "Add the line for your shell to its config file:"
+        for name in bash zsh fish; do
+            echo "  $name:"
+            init_line "$name"
+        done
         exit 0
         ;;
 esac
 
-echo -e "${GREEN}✓${NC} Detected shell: $SHELL_NAME"
-echo -e "${GREEN}✓${NC} Target config: $SHELL_CONFIG"
-echo -e "${GREEN}✓${NC} Install file: $INSTALL_FILE"
+# Replaces the lines of the old shell version with the new line, or appends
+# the new line if there are none.
+NEW_CONFIG="$DOWNLOAD_DIR/config"
+touch "$SHELL_CONFIG"
+FF_LINE="$(init_line "$SHELL_NAME")" awk '
+    BEGIN { line = ENVIRON["FF_LINE"] }
+    $0 == line || /^[ \t]*(source|\.)[ \t].*\/\.config\/ff\/ff\.(sh|fish)["\047]?[ \t]*$/ {
+        if (!done) print line
+        done = 1
+        next
+    }
+    { print }
+    END {
+        if (!done) {
+            print ""
+            print "# ff - Flexible File Finder"
+            print line
+        }
+    }
+' "$SHELL_CONFIG" > "$NEW_CONFIG"
 
-# --- 3. Create installation directory ---
-echo ""
-echo -e "${BLUE}[3/5]${NC} Creating installation directory..."
-mkdir -p "$INSTALL_DIR"
-echo -e "${GREEN}✓${NC} Directory created: $INSTALL_DIR"
-
-# --- 4. Download scripts (curl/wget fallback) ---
-echo ""
-echo -e "${BLUE}[4/5]${NC} Downloading scripts..."
-
-# Download main script
-if command -v curl >/dev/null 2>&1; then
-    if curl -fsSL "$REPO_URL" -o "$INSTALL_FILE"; then
-        echo -e "${GREEN}✓${NC} Downloaded (via curl): $(basename $INSTALL_FILE)"
-    else
-        echo -e "${RED}✗${NC} Download failed using curl"
-        exit 1
-    fi
-elif command -v wget >/dev/null 2>&1; then
-    if wget -qO "$INSTALL_FILE" "$REPO_URL"; then
-        echo -e "${GREEN}✓${NC} Downloaded (via wget): $(basename $INSTALL_FILE)"
-    else
-        echo -e "${RED}✗${NC} Download failed using wget"
-        exit 1
-    fi
-else
-    echo -e "${RED}✗${NC} Neither curl nor wget found."
-    exit 1
-fi
-
-chmod +x "$INSTALL_FILE"
-
-# Download uninstall script
-UNINSTALL_FILE="$INSTALL_DIR/uninstall.sh"
-UNINSTALL_URL="$REPO_BASE_URL/uninstall.sh"
-
-if command -v curl >/dev/null 2>&1; then
-    if curl -fsSL "$UNINSTALL_URL" -o "$UNINSTALL_FILE"; then
-        echo -e "${GREEN}✓${NC} Downloaded (via curl): uninstall.sh"
-    else
-        echo -e "${YELLOW}⚠${NC} Failed to download uninstall.sh (non-critical)"
-    fi
-elif command -v wget >/dev/null 2>&1; then
-    if wget -qO "$UNINSTALL_FILE" "$UNINSTALL_URL"; then
-        echo -e "${GREEN}✓${NC} Downloaded (via wget): uninstall.sh"
-    else
-        echo -e "${YELLOW}⚠${NC} Failed to download uninstall.sh (non-critical)"
-    fi
-fi
-
-if [ -f "$UNINSTALL_FILE" ]; then
-    chmod +x "$UNINSTALL_FILE"
-fi
-
-# --- 5. Add to shell config (with Backup) ---
-echo ""
-echo -e "${BLUE}[5/5]${NC} Updating configuration..."
-
-SOURCE_LINE="source $INSTALL_FILE"
-
-if grep -Fq "$SOURCE_LINE" "$SHELL_CONFIG" 2>/dev/null; then
+if cmp -s "$NEW_CONFIG" "$SHELL_CONFIG"; then
     echo -e "${YELLOW}i${NC} Already configured in $SHELL_CONFIG"
 else
-    # Create backup
-    if [ -f "$SHELL_CONFIG" ]; then
-        cp "$SHELL_CONFIG" "${SHELL_CONFIG}.bak"
-        echo -e "${GREEN}✓${NC} Created backup at ${SHELL_CONFIG}.bak"
-    fi
-
-    # Add to config file
-    echo "" >> "$SHELL_CONFIG"
-    echo "# ff - Flexible File Finder" >> "$SHELL_CONFIG"
-
-    if [ "$SHELL_NAME" = "fish" ]; then
-        # Fish uses 'source' command
-        echo "source $INSTALL_FILE" >> "$SHELL_CONFIG"
-    else
-        # Bash/Zsh use 'source' command
-        echo "source $INSTALL_FILE" >> "$SHELL_CONFIG"
-    fi
-
-    echo -e "${GREEN}✓${NC} Added to $SHELL_CONFIG"
+    cp "$SHELL_CONFIG" "${SHELL_CONFIG}${BACKUP_SUFFIX}"
+    echo -e "${GREEN}✓${NC} Created backup: ${SHELL_CONFIG}${BACKUP_SUFFIX}"
+    # Write into the file instead of replacing it: it may be a symlink.
+    cat "$NEW_CONFIG" > "$SHELL_CONFIG"
+    echo -e "${GREEN}✓${NC} Updated $SHELL_CONFIG"
 fi
 
 # --- Success Message ---
@@ -210,11 +171,11 @@ echo -e "${GREEN}╔════════════════════
 echo -e "${GREEN}║     ✓ Installation completed! 🎉       ║${NC}"
 echo -e "${GREEN}╚════════════════════════════════════════╝${NC}"
 echo ""
-echo "To start using ff, run:"
+echo "Open a new terminal to start using ff, or run:"
 echo -e "  ${BLUE}source $SHELL_CONFIG${NC}"
 echo ""
-if [ -f "$INSTALL_DIR/uninstall.sh" ]; then
-    echo "To uninstall ff later, run:"
-    echo -e "  ${BLUE}bash $INSTALL_DIR/uninstall.sh${NC}"
-    echo ""
-fi
+echo "To update ff later:"
+echo -e "  ${BLUE}ff update${NC}"
+echo "To uninstall ff:"
+echo -e "  ${BLUE}bash $INSTALL_DIR/uninstall.sh${NC}"
+echo ""

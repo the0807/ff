@@ -3,7 +3,7 @@
 [![CI](https://github.com/the0807/ff/actions/workflows/test.yml/badge.svg)](https://github.com/the0807/ff/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A powerful interactive file search and navigation tool using `fzf`. Seamlessly switch between file finding (by name) and content searching (by text) modes for fast and intuitive file exploration and editing.
+A powerful interactive file search and navigation tool with [fzf](https://github.com/junegunn/fzf) built in. Seamlessly switch between file finding (by name) and content searching (by text) modes for fast and intuitive file exploration and editing.
 
 <table>
   <tr>
@@ -24,6 +24,9 @@ A powerful interactive file search and navigation tool using `fzf`. Seamlessly s
   </tr>
 </table>
 
+> **Using the old shell script version (`ff.sh` or `ff.fish`)?** Run the [install command](#-installation) once more.
+> It installs the new `ff`, replaces the old `source` line in your shell config and keeps a backup.
+
 ## ✨ Features
 
 - 🔄 **Dual Mode Operation**: Instantly switch between Find mode and Grep mode with a single `TAB` keypress
@@ -38,9 +41,10 @@ A powerful interactive file search and navigation tool using `fzf`. Seamlessly s
 
 ## 📋 Requirements
 
-### Required
-- **`fzf`** - Interactive fuzzy finder (core dependency)
-- **Supported Shells**: Bash, Zsh, Fish
+- **macOS or Linux** (amd64 or arm64)
+- **Bash, Zsh or Fish**
+
+`fzf` is built in, so you do not need to install it.
 
 ### Optional (Highly Recommended)
 Install these for the best experience:
@@ -60,68 +64,55 @@ Install these for the best experience:
 >
 > After installation, configure your terminal to use the Nerd Font.
 
-## 📦 Installing Dependencies
+## 📦 Installing Optional Tools
 
 ### macOS (Homebrew)
 ```bash
-brew install fzf fd ripgrep bat eza tree
+brew install fd ripgrep bat eza tree
 ```
 
 ### Ubuntu/Debian
 ```bash
 sudo apt update
-sudo apt install fzf fd-find ripgrep bat eza tree
+sudo apt install fd-find ripgrep bat eza tree
 ```
 
 ## 🚀 Installation
 
-### Method 1: Quick Install (Recommended)
+### Quick Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/the0807/ff/main/install.sh | bash
 ```
 
-Then reload your shell:
+Then open a new terminal. The installer puts `ff` in `~/.config/ff/` and adds one line to your shell config.
+The line lets `ff` change the directory of your current shell.
+
+### Update
+
 ```bash
-source ~/.zshrc          # for zsh users
-source ~/.bashrc         # for bash users
-source ~/.config/fish/config.fish  # for fish users
+ff update
 ```
 
-### Method 2: Manual Install
+`ff` never checks for updates by itself. It uses the network only when you run this command.
 
-1. **Download the script:**
+### Build from Source
 
-**For Bash/Zsh:**
+You need [Go](https://go.dev/dl/).
+
 ```bash
+git clone https://github.com/the0807/ff.git
+cd ff
 mkdir -p ~/.config/ff
-curl -fsSL https://raw.githubusercontent.com/the0807/ff/main/ff.sh -o ~/.config/ff/ff.sh
+go build -o ~/.config/ff/ff .
 ```
 
-**For Fish:**
+Then add the line for your shell to its config file:
+
 ```bash
-mkdir -p ~/.config/ff
-curl -fsSL https://raw.githubusercontent.com/the0807/ff/main/ff.fish -o ~/.config/ff/ff.fish
-```
-
-2. **Add to your shell configuration:**
-
-**For Zsh** (`~/.zshrc`):
-```bash
-echo 'source ~/.config/ff/ff.sh' >> ~/.zshrc
-source ~/.zshrc
-```
-
-**For Bash** (`~/.bashrc` or `~/.bash_profile` on macOS):
-```bash
-echo 'source ~/.config/ff/ff.sh' >> ~/.bashrc
-source ~/.bashrc
-```
-
-**For Fish** (`~/.config/fish/config.fish`):
-```fish
-echo 'source ~/.config/ff/ff.fish' >> ~/.config/fish/config.fish
-source ~/.config/fish/config.fish
+eval "$("$HOME/.config/ff/ff" init zsh)"          # ~/.zshrc
+eval "$("$HOME/.config/ff/ff" init bash)"         # ~/.bashrc
+"$HOME/.config/ff/ff" init fish | source          # ~/.config/fish/config.fish
 ```
 
 ## 🗑️ Uninstallation
@@ -153,6 +144,7 @@ The uninstaller will:
 ff          # Start in Find mode (default)
 ff find     # Start in Find mode (explicit)
 ff grep     # Start in Grep mode
+ff update   # Update to the latest release
 ```
 
 ### Key Bindings
@@ -232,19 +224,11 @@ export EDITOR=vim      # Vim
 export EDITOR=nano     # Nano
 ```
 
-### Modify Search Behavior
-
-Edit the `ff.sh` file to customize:
-- FZF options (layout, theme, colors)
-- Preview window size and position
-- Key bindings
-- Search commands
-
 ## 🎯 How It Works
 
 ### Find Mode
 1. Uses `fd` (or `find`) to list all files and directories
-2. Pipes results to `fzf` for interactive filtering
+2. Passes results to the built-in `fzf` for interactive filtering
 3. Shows file previews using `bat` (with syntax highlighting)
 4. Shows directory trees using `eza` or `tree`
 
@@ -256,18 +240,9 @@ Edit the `ff.sh` file to customize:
 
 ## 🔧 Troubleshooting
 
-### "fzf not found" error
-```bash
-# Check if fzf is installed
-which fzf
-
-# If not installed, install it:
-# macOS
-brew install fzf
-
-# Ubuntu/Debian
-sudo apt install fzf
-```
+### Enter prints a path instead of changing directory
+`ff` was started without its shell function. Run the [install command](#-installation) again, or add the line from
+[Build from Source](#build-from-source) to your shell config, and open a new terminal.
 
 ### Preview not displaying properly
 Install the optional tools for better previews:

@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  release:
+    name: Release
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        run: scripts/build-release.sh "$GITHUB_REF_NAME"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            **Update:** run `ff update`.
+
+            **Install, or move from the old shell script version (`ff.sh`, `ff.fish`):**
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/the0807/ff/main/install.sh | bash
+            ```
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --notes "$NOTES"

@@ -52,50 +52,24 @@ echo -e "${BLUE}[2/3]${NC} Cleaning shell configuration files..."
 USER_SHELL=$(basename "$SHELL")
 CLEANED_FILES=0
 
-# Function to remove ff lines from a config file
-remove_ff_lines() {
-    local config_file="$1"
-    local source_pattern="$2"
+# Lines added by the current version and by the old shell version
+FF_LINES='source.*/\.config/ff/ff\.(sh|fish)|/\.config/ff/ff" init |^# ff - Flexible File Finder$'
 
-    if [ ! -f "$config_file" ]; then
-        return
+for config_file in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.zshrc" "$HOME/.config/fish/config.fish"; do
+    if ! grep -qE "$FF_LINES" "$config_file" 2>/dev/null; then
+        continue
     fi
 
-    # Check if ff is configured
-    if ! grep -q "$source_pattern" "$config_file" 2>/dev/null; then
-        return
-    fi
-
-    # Create backup
     cp "$config_file" "${config_file}${BACKUP_SUFFIX}"
     echo -e "${GREEN}✓${NC} Created backup: ${config_file}${BACKUP_SUFFIX}"
 
-    # Remove ff-related lines (comment line + source line)
-    sed -i.tmp '/# ff - Flexible File Finder/d; \|'"$source_pattern"'|d' "$config_file"
-    rm -f "${config_file}.tmp"
+    # Write into the file instead of replacing it: it may be a symlink.
+    # grep fails when no lines are left, which is fine.
+    grep -vE "$FF_LINES" "${config_file}${BACKUP_SUFFIX}" > "$config_file" || true
 
     echo -e "${GREEN}✓${NC} Cleaned: $config_file"
     CLEANED_FILES=$((CLEANED_FILES + 1))
-}
-
-# Clean Bash configuration
-if [ -f "$HOME/.bashrc" ]; then
-    remove_ff_lines "$HOME/.bashrc" "source.*/.config/ff/ff.sh"
-fi
-
-if [ -f "$HOME/.bash_profile" ]; then
-    remove_ff_lines "$HOME/.bash_profile" "source.*/.config/ff/ff.sh"
-fi
-
-# Clean Zsh configuration
-if [ -f "$HOME/.zshrc" ]; then
-    remove_ff_lines "$HOME/.zshrc" "source.*/.config/ff/ff.sh"
-fi
-
-# Clean Fish configuration
-if [ -f "$HOME/.config/fish/config.fish" ]; then
-    remove_ff_lines "$HOME/.config/fish/config.fish" "source.*/.config/ff/ff.fish"
-fi
+done
 
 if [ $CLEANED_FILES -eq 0 ]; then
     echo -e "${YELLOW}i${NC} No ff configuration found in shell config files"
